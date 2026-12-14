@@ -9,6 +9,7 @@
         <vertical child-control-width='true' pref-width='36'>
           <button text='Move Up' on-click='move-up' interactable='~can-move-up' />
           <button text='Move Down' on-click='move-down' interactable='~can-move-down' />
+          <button text='Apply' on-click='apply-order' interactable='~can-apply' />
           <button text='Reload' on-click='reload-tabs' />
           <text text='~selected-tab-text' font-size='3' align='Center'/>
         </vertical>

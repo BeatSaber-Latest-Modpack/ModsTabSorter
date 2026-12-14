@@ -17,6 +17,7 @@ namespace ModsTabSorter.UI
         private List<CustomCellInfo> _tabItems = new List<CustomCellInfo>();
         private int _selectedIndex = -1;
         private string _statusText = "Loading...";
+        private bool _hasPendingChanges;
 
         [UIComponent("tab-list")]
         private CustomListTableData _tabList = null;
@@ -50,6 +51,9 @@ namespace ModsTabSorter.UI
         [UIValue("can-move-down")]
         public bool CanMoveDown => _selectedIndex >= 0 && _selectedIndex < _tabNames.Count - 1;
 
+        [UIValue("can-apply")]
+        public bool CanApply => _hasPendingChanges;
+
         public override void DidActivate(bool firstActivation, bool addedToHierarchy, bool screenSystemEnabling)
         {
             base.DidActivate(firstActivation, addedToHierarchy, screenSystemEnabling);
@@ -80,8 +84,10 @@ namespace ModsTabSorter.UI
             string selectedTabName = _tabNames[_selectedIndex];
             Swap(_selectedIndex, _selectedIndex - 1);
             _selectedIndex--;
-            GameplayTabOrderService.ApplyUserOrder(_tabNames);
-            ReloadTabs(selectedTabName, $"Moved \"{selectedTabName}\" up.");
+            _hasPendingChanges = true;
+            RefreshListView();
+            StatusText = $"Moved \"{selectedTabName}\" up. Press Apply to save.";
+            RefreshSelectionState();
         }
 
         [UIAction("move-down")]
@@ -93,8 +99,20 @@ namespace ModsTabSorter.UI
             string selectedTabName = _tabNames[_selectedIndex];
             Swap(_selectedIndex, _selectedIndex + 1);
             _selectedIndex++;
+            _hasPendingChanges = true;
+            RefreshListView();
+            StatusText = $"Moved \"{selectedTabName}\" down. Press Apply to save.";
+            RefreshSelectionState();
+        }
+
+        [UIAction("apply-order")]
+        private void ApplyOrder()
+        {
+            if (!_hasPendingChanges)
+                return;
+
             GameplayTabOrderService.ApplyUserOrder(_tabNames);
-            ReloadTabs(selectedTabName, $"Moved \"{selectedTabName}\" down.");
+            ReloadTabs(GetSelectedTabName(), "Applied the new tab order.");
         }
 
         [UIAction("reload-tabs")]
@@ -108,7 +126,6 @@ namespace ModsTabSorter.UI
             GameplayTabOrderService.ApplyConfiguredOrder();
 
             _tabNames = GameplayTabOrderService.GetEffectiveTabNames().ToList();
-            _tabItems = GameplayTabOrderService.BuildDisplayItems(_tabNames);
 
             if (_tabNames.Count == 0)
             {
@@ -123,6 +140,20 @@ namespace ModsTabSorter.UI
                 _selectedIndex = 0;
             }
 
+            _hasPendingChanges = false;
+            RefreshListView();
+
+            StatusText = statusOverride ?? (
+                _tabNames.Count == 0
+                    ? "No Gameplay Setup mod tabs are currently registered."
+                    : "Use Move Up / Move Down to change the order, then press Apply.");
+
+            RefreshSelectionState();
+        }
+
+        private void RefreshListView()
+        {
+            _tabItems = GameplayTabOrderService.BuildDisplayItems(_tabNames);
             NotifyPropertyChanged(nameof(TabItems));
 
             if (_tabList != null)
@@ -132,13 +163,6 @@ namespace ModsTabSorter.UI
                 if (_selectedIndex >= 0)
                     _tabList.TableView?.SelectCellWithIdx(_selectedIndex, false);
             }
-
-            StatusText = statusOverride ?? (
-                _tabNames.Count == 0
-                    ? "No Gameplay Setup mod tabs are currently registered."
-                    : "Select a tab and use Move Up / Move Down to change the order.");
-
-            RefreshSelectionState();
         }
 
         private string GetSelectedTabName()
@@ -153,6 +177,7 @@ namespace ModsTabSorter.UI
             NotifyPropertyChanged(nameof(SelectedTabText));
             NotifyPropertyChanged(nameof(CanMoveUp));
             NotifyPropertyChanged(nameof(CanMoveDown));
+            NotifyPropertyChanged(nameof(CanApply));
         }
 
         private void Swap(int leftIndex, int rightIndex)
